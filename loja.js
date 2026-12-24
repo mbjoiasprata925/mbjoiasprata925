@@ -5,12 +5,25 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const R = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const cent = v => Math.round((+v || 0) * 100), limpo = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const mem = { ler(k, p) { try { return JSON.parse(localStorage.getItem('p925-' + k)) ?? p; } catch { return p; } }, por(k, v) { try { localStorage.setItem('p925-' + k, JSON.stringify(v)); } catch {} } };
-const CATS = { aliancas: 'Alianças', aneis: 'Anéis', brincos: 'Brincos', colares: 'Colares', correntes: 'Correntes', pulseiras: 'Pulseiras', conjuntos: 'Conjuntos' };
+const CATS0 = [['aliancas', 'Alianças', 'al32'], ['aneis', 'Anéis', 'an03'], ['brincos', 'Brincos', 'br07'], ['colares', 'Colares', 'co05'], ['correntes', 'Correntes', 'cr01'], ['pulseiras', 'Pulseiras', 'pu04'], ['conjuntos', 'Conjuntos', 'cj05']].map(([id, nome, peca]) => ({ id, nome, capa: '', peca, ver: true, menu: id !== 'conjuntos' }));
+const SECOES = [['inicio', 'Topo com a joia em 3D'], ['cond', 'Faixa de vantagens'], ['videos', 'Vídeos'], ['cats', 'Categorias com foto'], ['vitrine', 'Catálogo de peças'], ['presente', 'Ajuda para presente'], ['medidor', 'Medidor de aro'], ['prata', 'O que quer dizer 925'], ['galeria', 'Galeria de fotos'], ['duvidas', 'Dúvidas']];
+const CATS = {};
 const ehAnel = p => p.cat === 'aneis' || p.cat === 'aliancas', cod = p => p.cod ? ` (${p.cod})` : '';
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const Loja = window.Loja = { dados: window.LOJA, esc, R, cent, CATS, $, $$, desenha, torrada };
-const cfg = () => Loja.dados.config, todos = () => Loja.dados.produtos.filter(p => p.ativo), acha = id => todos().find(p => p.id === id);
+// Tudo o que o painel muda no site fica em config.site; o que não foi mudado usa o padrão daqui e do index.html.
+const site = () => Loja.dados.config.site || {}, leCats = c => c?.site?.cats?.length ? c.site.cats : CATS0;
+const TX = { 'vt-tit': 'Todas as peças', busca: 'Buscar: coração, pedra azul, código...', 'b-sacola': 'Pôr na sacola', 'b-aro': 'Escolher aro', 'b-tam': 'Escolher tamanho', 'b-grav': 'Gravar e pedir', consulte: 'Consulte o valor', resposta: 'Resposta pelo WhatsApp', zapmsg: 'Olá! Vim pelo site da {loja} e queria uma ajuda.', 'rod-extra': '' };
+$$('[data-t]').forEach(x => TX[x.dataset.t] = x.textContent.trim());
+const pares = s => $$(s).map(x => { const a = x.firstElementChild, t = a.textContent; return [t, x.textContent.slice(x.textContent.indexOf(t) + t.length).trim()]; });
+const PAR = { passos: pares('#passos li'), prata: pares('#prata-l>div'), faq: [['Como funciona o pedido?', 'Você escolhe as peças, preenche nome e entrega na sacola e toca em enviar. O WhatsApp abre com o pedido escrito. A gente confirma estoque, frete e pagamento por lá.'], ['Eu pago aqui no site?', 'Não. O pagamento é combinado na conversa do WhatsApp, depois que você confere tudo.'], ['Posso trocar ou devolver?', 'Em compra pela internet você tem 7 dias, contados do recebimento, para desistir. Peças gravadas são feitas para você, então confirme o texto antes de aprovar.'], ['E se a peça vier com defeito?', 'São {garantia} dias de garantia contra defeito de fabricação. Mande uma foto pelo WhatsApp e a gente resolve.'], ['Prata 925 dá alergia?', 'A maioria das pessoas usa sem problema. Se você tem alergia a níquel, avise na conversa para confirmarmos a liga da peça.']] };
+const cond0 = c => [c.pixDesc > 0 && [`${c.pixDesc}% off no Pix`, 'Em qualquer peça'], c.parcelas > 1 && [`Até ${c.parcelas}x no cartão`, `Parcela mínima de ${R(cent(c.parcelaMin))}`], c.freteGratis > 0 && ['Frete grátis', `Em pedidos a partir de ${R(cent(c.freteGratis))}`], ['Prata 925 e ouro', 'Joias que contam histórias'], ['Pedido pelo WhatsApp', 'Você confere tudo antes de pagar'], ['{garantia} dias de garantia', 'Contra defeito de fabricação']].filter(Boolean).slice(0, 4);
+const troca1 = (s, c = cfg()) => String(s).replaceAll('{garantia}', c.garantiaDias).replaceAll('{loja}', c.nome), T = k => troca1(site().t?.[k] ?? TX[k]);
+const lista = k => (site()[k] || (k === 'cond' ? cond0(cfg()) : PAR[k])).map(x => x.map(y => esc(troca1(y))));
+Object.assign(Loja, { TX, PAR, SECOES, cond0, leCats, tema });
+let catV = [];
+const cfg = () => Loja.dados.config, todos = () => Loja.dados.produtos.filter(p => p.ativo && catV.some(c => c.id === p.cat)), acha = id => todos().find(p => p.id === id);
 
 const E = { n: 24, cat: '', busca: '', para: '', preco: '', ordem: '', sofav: false, q: { para: 'ela', estilo: 'brilho', ate: '200' } };
 let sac = mem.ler('sacola', []), fav = mem.ler('fav', []), aro = mem.ler('aro', ''), cupom = mem.ler('cupom', '');
@@ -18,8 +31,8 @@ let sac = mem.ler('sacola', []), fav = mem.ler('fav', []), aro = mem.ler('aro', 
 // ---------- preços ----------
 const pix = c => Math.round(c * (100 - (+cfg().pixDesc || 0)) / 100);
 const parc = c => { const n = Math.min(+cfg().parcelas || 1, Math.floor(c / cent(cfg().parcelaMin || 1))); return n > 1 ? `${n}x de ${R(Math.ceil(c / n))}` : ''; };
-const condicao = c => !c ? 'Resposta pelo WhatsApp' : [cfg().pixDesc > 0 ? `${R(pix(c))} no Pix` : '', parc(c)].filter(Boolean).join(' ou ');
-const precoHtml = p => !(p.preco > 0) ? '<p class="preco cons">Consulte o valor</p>' : `<p class="preco">${p.de > p.preco ? `<s>${R(cent(p.de))}</s>` : ''}${R(cent(p.preco))}</p>`;
+const condicao = c => !c ? T('resposta') : [cfg().pixDesc > 0 ? `${R(pix(c))} no Pix` : '', parc(c)].filter(Boolean).join(' ou ');
+const precoHtml = p => !(p.preco > 0) ? `<p class="preco cons">${esc(T('consulte'))}</p>` : `<p class="preco">${p.de > p.preco ? `<s>${R(cent(p.de))}</s>` : ''}${R(cent(p.preco))}</p>`;
 const src = Loja.src = f => window.FOTOS?.[f] || f;
 const foto = (p, i = 0) => esc(src(p.fotos[i]) || (p.peca3d ? `fotos/${p.peca3d}.webp` : ''));
 const img = (p, lazy = 1) => foto(p) ? `<img src="${foto(p)}" alt="${esc(p.nome)}" width="800" height="800"${lazy ? ' loading="lazy"' : ''}>` : '';
@@ -28,8 +41,8 @@ const img = (p, lazy = 1) => foto(p) ? `<img src="${foto(p)}" alt="${esc(p.nome)
 const card = p => { const v = p.estoque <= 0, op = p.tamanhos.length || p.gravar; return `<article class="card${v ? ' esg' : ''}"><div class="area">${v || p.selo ? `<span class="selo">${v ? 'Esgotado' : esc(p.selo)}</span>` : ''}
   <button class="im f-${esc(p.fundo)}" data-ver="${esc(p.id)}" tabindex="-1" aria-hidden="true">${img(p)}</button>${p.video ? '<span class="play"><svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg>Vídeo</span>' : ''}
   <button class="fav" data-fav="${esc(p.id)}" aria-pressed="${fav.includes(p.id)}" aria-label="Favoritar ${esc(p.nome)}"><svg viewBox="0 0 24 24" stroke-linejoin="round"><path d="M12 20S3.500 14.800 3.500 8.900A4.600 4.600 0 0 1 12 6.600a4.600 4.600 0 0 1 8.500 2.300C20.500 14.800 12 20 12 20z"/></svg></button></div>
-  <h3><button data-ver="${esc(p.id)}">${esc(p.nome)}</button></h3>${precoHtml(p)}<p class="cd">${p.preco > 0 ? condicao(cent(p.preco)) : p.cod ? 'Código ' + esc(p.cod) : 'Resposta pelo WhatsApp'}</p>
-  <button class="bt${op || v ? ' vazio' : ''}" ${v || op ? 'data-ver' : 'data-add'}="${esc(p.id)}">${v ? 'Ver peça' : p.tamanhos.length ? (ehAnel(p) ? 'Escolher aro' : 'Escolher tamanho') : p.gravar ? 'Gravar e pedir' : 'Pôr na sacola'}</button></article>`; };
+  <h3><button data-ver="${esc(p.id)}">${esc(p.nome)}</button></h3>${precoHtml(p)}<p class="cd">${p.preco > 0 ? condicao(cent(p.preco)) : p.cod ? 'Código ' + esc(p.cod) : esc(T('resposta'))}</p>
+  <button class="bt${op || v ? ' vazio' : ''}" ${v || op ? 'data-ver' : 'data-add'}="${esc(p.id)}">${v ? 'Ver peça' : esc(T(p.tamanhos.length ? (ehAnel(p) ? 'b-aro' : 'b-tam') : p.gravar ? 'b-grav' : 'b-sacola'))}</button></article>`; };
 
 function vitrine() {
   let l = todos().filter(p => (!E.cat || p.cat === E.cat) && (!E.sofav || fav.includes(p.id)) && (!E.para || p.para.includes(E.para)) && (!E.busca || limpo(E.busca).split(/\s+/).every(t => limpo([p.nome, p.cod, p.desc, p.selo, CATS[p.cat], p.medidas].join(' ')).includes(t))));
@@ -37,8 +50,8 @@ function vitrine() {
   const f = { menor: (a, b) => (a.preco || 1e9) - (b.preco || 1e9), maior: (a, b) => b.preco - a.preco, nome: (a, b) => a.nome.localeCompare(b.nome, 'pt') }[E.ordem]; if (f) l = [...l].sort(f); else if (!E.cat && !E.busca && !E.sofav) { const g = Object.keys(CATS).map(k => l.filter(p => p.cat === k)), m = []; for (let i = 0; i < Math.max(...g.map(x => x.length)); i++) for (const x of g) if (x[i]) m.push(x[i]); l = m; }
   if (!E.ordem) l = [...l.filter(p => p.video), ...l.filter(p => !p.video)];
   l = [...l.filter(p => p.estoque > 0), ...l.filter(p => p.estoque <= 0)];
-  $('#vt-tit').textContent = E.sofav ? 'Seus favoritos' : CATS[E.cat] || 'Todas as peças'; $('#vt-n').textContent = l.length === 1 ? '1 peça' : `${l.length} peças`;
-  $('#f-cat').innerHTML = [['', 'Tudo'], ...Object.entries(CATS)].map(([k, n]) => `<button data-cat="${k}" aria-pressed="${E.cat === k && !E.sofav}">${n}</button>`).join('') + `<button data-sofav aria-pressed="${E.sofav}">Favoritos${fav.length ? ` (${fav.length})` : ''}</button>`;
+  $('#vt-tit').textContent = E.sofav ? 'Seus favoritos' : CATS[E.cat] || T('vt-tit'); $('#vt-n').textContent = l.length === 1 ? '1 peça' : `${l.length} peças`;
+  $('#f-cat').innerHTML = [['', 'Tudo'], ...catV.map(c => [c.id, c.nome])].map(([k, n]) => `<button data-cat="${esc(k)}" aria-pressed="${E.cat === k && !E.sofav}">${esc(n)}</button>`).join('') + `<button data-sofav aria-pressed="${E.sofav}">Favoritos${fav.length ? ` (${fav.length})` : ''}</button>`;
   $('#mais').hidden = l.length <= E.n; $('#mais').textContent = `Ver mais ${Math.min(24, l.length - E.n)} peças`; $('#grade').innerHTML = l.slice(0, E.n).map(card).join('') || `<div class="vazio-v"><p>${E.sofav && !fav.length ? 'Toque no coração de uma peça para guardá-la aqui.' : 'Nenhuma peça combina com esses filtros.'}</p><button class="bt" data-limpa>Ver todas as peças</button></div>`;
 }
 const comPreco = () => todos().some(p => p.preco > 0);
@@ -82,21 +95,21 @@ const palH = Palco($('#palco-h'), $('#h-cv'), $('#h-img'), $('#h-dica')); let hA
 const topo = () => cfg().topo?.length ? cfg().topo : [{ titulo: 'Alianças e solitários', cat: 'aliancas', modelo: 'anel-solitario' }];
 const capaTopo = Loja.capaTopo = t => t.foto ? src(t.foto) : `fotos/${t.modelo}.webp`;
 function destaque(i = 0) { const l = topo(), x = l[i] || l[0], n = todos().filter(p => p.cat === x.cat).length; if (hAt !== x) { hAt = x; palH.usar(x.foto ? { nome: x.titulo, fotos: [x.foto], prof: [x.prof] } : { nome: x.titulo, peca3d: x.modelo, fotos: [`fotos/${x.modelo}.webp`] }); }
-  $('#h-nome').textContent = x.titulo; $('#h-preco').textContent = n === 1 ? '1 modelo na loja' : `${n} modelos na loja`; $('#h-ver').href = '#' + x.cat; $('#h-ver').textContent = `Ver ${CATS[x.cat].toLowerCase()}`;
+  $('#h-nome').textContent = x.titulo; $('#h-preco').textContent = n === 1 ? '1 modelo na loja' : `${n} modelos na loja`; $('#h-ver').href = '#' + x.cat; $('#h-ver').textContent = `Ver ${(CATS[x.cat] || 'peças').toLowerCase()}`;
   $('#troca').innerHTML = l.map((y, k) => `<button data-h="${k}" aria-pressed="${y === x}" aria-label="Mostrar ${esc(y.titulo)}"><img src="${esc(capaTopo(y))}" alt=""></button>`).join(''); }
 
 // ---------- vídeos ----------
-const capaV = p => src(p.video.startsWith('videos/') ? p.video.replace(/\.mp4$/, '.webp') : p.fotos[0]), comVideo = () => { const o = cfg().reels || []; return todos().filter(p => p.video).sort((a, b) => (o.indexOf(a.id) + 1 || 999) - (o.indexOf(b.id) + 1 || 999)); };
-const preco1 = p => p.preco > 0 ? R(cent(p.preco)) : 'Consulte o valor';
+const capaV = p => src(p.video.startsWith('videos/') ? p.video.replace(/\.mp4$/, '.webp') : p.fotos[0]), soltos = () => (site().avulsos || []).map(x => ({ id: 'v-' + x.video.replace(/\W+/g, '-'), nome: x.texto, video: x.video, fotos: [''], tamanhos: [], solto: true })), comVideo = Loja.comVideo = () => { const o = cfg().reels || []; return [...todos(), ...soltos()].filter(p => p.video && !site().fora?.includes(p.id)).sort((a, b) => (o.indexOf(a.id) + 1 || 999) - (o.indexOf(b.id) + 1 || 999)); };
+const preco1 = p => p.solto ? '' : p.preco > 0 ? R(cent(p.preco)) : esc(T('consulte'));
 let parado = calmo || !!navigator.connection?.saveData; const toca = v => v.play().catch(() => {});
 const olho = new IntersectionObserver(es => es.forEach(e => { e.target.dataset.v = e.isIntersecting ? 1 : ''; e.isIntersecting && !parado && !$('dialog[open]') ? toca(e.target) : e.target.pause(); }), { threshold: .6 });
-function fita() { const l = comVideo(); $('#videos').hidden = !l.length; olho.disconnect(); $('#fita').innerHTML = l.map(p => `<button data-reel="${esc(p.id)}" aria-label="Ver vídeo: ${esc(p.nome)}"><video src="${esc(src(p.video))}" poster="${esc(capaV(p))}" muted loop playsinline preload="none"></video><span>${esc(p.nome)}<small>${preco1(p)}</small></span></button>`).join(''); $$('#fita video').forEach(v => { v.muted = true; olho.observe(v); }); pausa(); }
+function fita() { const l = comVideo(); $('#videos').hidden = !l.length; olho.disconnect(); $('#fita').innerHTML = l.map(p => `<button data-reel="${esc(p.id)}" aria-label="Ver vídeo: ${esc(p.nome)}"><video src="${esc(src(p.video))}" poster="${esc(capaV(p))}" muted loop playsinline preload="${p.solto ? 'metadata' : 'none'}"></video><span>${esc(p.nome)}<small>${preco1(p)}</small></span></button>`).join(''); $$('#fita video').forEach(v => { v.muted = true; olho.observe(v); }); pausa(); }
 function pausa() { $('#v-pausa').textContent = parado ? 'Tocar vídeos' : 'Pausar vídeos'; $('#v-pausa').setAttribute('aria-pressed', parado); }
 const vivos = () => $$('#fita video').forEach(v => v.dataset.v && !parado && !$('dialog[open]') ? toca(v) : v.pause());
 $('#v-pausa').onclick = () => { parado = !parado; pausa(); vivos(); };
 const anda = (el, n) => el.scrollBy({ left: n, behavior: calmo ? 'auto' : 'smooth' }); $('#f-ant').onclick = () => anda($('#fita'), -$('#fita').clientWidth * .8); $('#f-prox').onclick = () => anda($('#fita'), $('#fita').clientWidth * .8);
 const vs = $('#visor'), rl = $('#rolo'); let olhoV;
-function visor(id) { const l = comVideo(); rl.innerHTML = l.map(p => `<figure><div class="q"><video src="${esc(src(p.video))}" poster="${esc(capaV(p))}" muted loop playsinline preload="none"></video><figcaption><h3>${esc(p.nome)}</h3><p>${preco1(p)}${p.cod ? `, código ${esc(p.cod)}` : ''}</p><button class="bt branco" data-ver="${esc(p.id)}">${p.tamanhos.length ? 'Escolher aro e pedir' : 'Quero esta peça'}</button></figcaption></div></figure>`).join('');
+function visor(id) { const l = comVideo(); rl.innerHTML = l.map(p => `<figure><div class="q"><video src="${esc(src(p.video))}" poster="${esc(capaV(p))}" muted loop playsinline preload="none"></video><figcaption><h3>${esc(p.nome)}</h3><p>${preco1(p)}${p.cod ? `, código ${esc(p.cod)}` : ''}</p>${p.solto ? '' : `<button class="bt branco" data-ver="${esc(p.id)}">${p.tamanhos.length ? 'Escolher aro e pedir' : 'Quero esta peça'}</button>`}</figcaption></div></figure>`).join('');
   vs.showModal(); vivos(); rl.scrollTo({ left: l.findIndex(p => p.id === id) * rl.clientWidth, behavior: 'instant' }); olhoV?.disconnect(); olhoV = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) toca(e.target); else { e.target.pause(); } }), { root: rl, threshold: .6 }); rl.querySelectorAll('video').forEach(v => { v.muted = true; v.onclick = () => v.paused ? toca(v) : v.pause(); olhoV.observe(v); }); }
 $('#v-ant').onclick = () => anda(rl, -rl.clientWidth); $('#v-prox').onclick = () => anda(rl, rl.clientWidth);
 vs.addEventListener('keydown', e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); anda(rl, n * rl.clientWidth); } }); vs.addEventListener('close', () => { olhoV?.disconnect(); rl.innerHTML = ''; });
@@ -172,15 +185,30 @@ $('#m-ok').onclick = () => { if (M.modo === 1) { mem.por('moeda', M.moeda); modo
 $('#m-tira').oninput = e => { const n = +e.target.value; if (n >= 45 && n <= 80) { M.modo = 2; modo(2); mostraAro(n, `${n} mm de volta`); } };
 
 // ---------- textos que vêm da configuração ----------
+// cores, letra, logo e fundo
+function tema(st) { const h = document.documentElement.style, c = st.cores || {}, põe = (k, v) => v ? h.setProperty(k, v) : h.removeProperty(k), mix = (a, n, b) => `color-mix(in srgb,${a} ${n}%,${b})`, d = c.destaque, f = c.fundo;
+  const lum = x => [1, 3, 5].map(i => parseInt(x.substr(i, 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+  põe('--framboesa', d && mix(d, 88, '#fff')); põe('--o1', d); põe('--o2', d && mix(d, 50, '#fff')); põe('--o3', d && mix(d, 62, '#000')); põe('--o4', d && mix(d, 72, '#fff')); põe('--rosa', d && mix(d, 24, '#101010')); põe('--sobre', d && (lum(d) > .2 ? '#141210' : '#fff'));
+  põe('--ouro', d && (lum(d) > .2 ? `linear-gradient(100deg,${mix(d, 86, '#000')},${mix(d, 55, '#fff')} 38%,${d} 62%,${mix(d, 80, '#000')})` : `linear-gradient(100deg,${d},${mix(d, 88, '#fff')} 38%,${d} 62%,${mix(d, 85, '#000')})`)); põe('--aro', d && `conic-gradient(from 210deg,${mix(d, 65, '#000')},${mix(d, 45, '#fff')} 12%,${mix(d, 88, '#000')} 26%,${mix(d, 55, '#000')} 40%,${mix(d, 55, '#fff')} 55%,${mix(d, 78, '#000')} 70%,${mix(d, 80, '#fff')} 85%,${mix(d, 65, '#000')})`);
+  põe('--fundo', f); põe('--sup', f && mix(f, 95, '#fff')); põe('--claro', f && mix(f, 92, '#fff')); põe('--vinho', f && mix(f, 97, '#fff')); põe('--noite', f && mix(f, 78, '#000')); põe('--linha', f && mix(f, 76, '#fff')); põe('--metal', f && `linear-gradient(115deg,${mix(f, 95, '#fff')},${mix(f, 85, '#fff')} 32%,${mix(f, 92, '#fff')} 58%,${mix(f, 87, '#fff')} 82%,${mix(f, 95, '#fff')})`);
+  põe('--tinta', c.texto); põe('--suave', c.texto && mix(c.texto, 72, f || '#121315')); põe('--marmore', st.fundo ? `url("${new URL(src(st.fundo), document.baseURI).href}")` : st.semFundo ? 'none' : '');
+  põe('--titulo', { albert: '"Albert Sans",system-ui,sans-serif', classica: 'Georgia,"Times New Roman",serif', cursiva: '"Segoe Script","Snell Roundhand","Brush Script MT",cursive' }[st.fonte]);
+  $$('[data-logo]').forEach(x => { x.dataset.logo ||= x.getAttribute('src'); x.src = st.logo ? src(st.logo) : x.dataset.logo; }); const pi = $('#prata-img'); pi.dataset.o ||= pi.getAttribute('src'); pi.src = st.prataImg ? src(st.prataImg) : pi.dataset.o; }
 function textos() { const c = cfg(); document.title = c.nome; $$('[data-nome]').forEach(x => x.textContent = c.nome);
-  $('#cond').innerHTML = [c.pixDesc > 0 && [`${c.pixDesc}% off no Pix`, 'Em qualquer peça'], c.parcelas > 1 && [`Até ${c.parcelas}x no cartão`, `Parcela mínima de ${R(cent(c.parcelaMin))}`], c.freteGratis > 0 && ['Frete grátis', `Em pedidos a partir de ${R(cent(c.freteGratis))}`], ['Prata 925 e ouro', 'Joias que contam histórias'], ['Pedido pelo WhatsApp', 'Você confere tudo antes de pagar'], [`${c.garantiaDias} dias de garantia`, 'Contra defeito de fabricação']].filter(Boolean).slice(0, 4).map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('');
-  const capa = { aliancas: 'al32', aneis: 'an03', brincos: 'br07', colares: 'co05', correntes: 'cr01', pulseiras: 'pu04', conjuntos: 'cj05' };
-  $('#cats').innerHTML = Object.entries(CATS).map(([k, n]) => { const l = todos().filter(p => p.cat === k), p = l.find(x => x.id === capa[k]) || l[0]; return l.length ? `<a class="f-vinho" href="#${k}">${img(p)}<span>${n}<small>${l.length} ${l.length === 1 ? 'modelo' : 'modelos'}</small></span></a>` : ''; }).join('');
-  $('#faq').innerHTML = [['Como funciona o pedido?', 'Você escolhe as peças, preenche nome e entrega na sacola e toca em enviar. O WhatsApp abre com o pedido escrito. A gente confirma estoque, frete e pagamento por lá.'], ['Eu pago aqui no site?', 'Não. O pagamento é combinado na conversa do WhatsApp, depois que você confere tudo.'], ['Posso trocar ou devolver?', `Em compra pela internet você tem 7 dias, contados do recebimento, para desistir. Peças gravadas são feitas para você, então confirme o texto antes de aprovar.`], ['E se a peça vier com defeito?', `São ${c.garantiaDias} dias de garantia contra defeito de fabricação. Mande uma foto pelo WhatsApp e a gente resolve.`], ['Prata 925 dá alergia?', 'A maioria das pessoas usa sem problema. Se você tem alergia a níquel, avise na conversa para confirmarmos a liga da peça.']].map(([a, b], i) => `<details${i ? '' : ' open'}><summary>${a}</summary><p>${esc(b)}</p></details>`).join('');
-  $('#r-zap').setAttribute('href', ''); const t = document.createElement('textarea'); t.innerHTML = zap(`Olá! Vim pelo site da ${c.nome} e queria uma ajuda.`); $('#r-zap').href = t.value;
+  const st = site(); tema(st);
+  $$('[data-t]').forEach(x => { const v = T(x.dataset.t); x.textContent = v; x.toggleAttribute('data-off', !v); }); $('#f-busca').placeholder = T('busca');
+  $('#r-extra').textContent = T('rod-extra'); $('#r-extra').hidden = !T('rod-extra');
+  $('#cond').innerHTML = lista('cond').map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('');
+  $('#passos').innerHTML = lista('passos').map(([a, b]) => `<li><b>${a}</b> ${b}</li>`).join(''); $('#prata-l').innerHTML = lista('prata').map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('#faq').innerHTML = lista('faq').map(([a, b], i) => `<details${i ? '' : ' open'}><summary>${a}</summary><p>${b}</p></details>`).join('');
+  const gl = st.galeria || []; $('#galeria').hidden = !gl.length; $('#gl').innerHTML = gl.map(x => `<figure><img src="${esc(src(x.foto))}" alt="${esc(x.texto)}" loading="lazy">${x.texto ? `<figcaption>${esc(x.texto)}</figcaption>` : ''}</figure>`).join('');
+  $('#cats').innerHTML = catV.map(({ id: k, nome: n, capa, peca }) => { const l = todos().filter(p => p.cat === k), p = l.find(x => x.id === peca) || l[0]; return l.length || capa ? `<a class="f-vinho" href="#${esc(k)}">${capa ? `<img src="${esc(src(capa))}" alt="" loading="lazy">` : img(p)}<span>${esc(n)}<small>${l.length} ${l.length === 1 ? 'modelo' : 'modelos'}</small></span></a>` : ''; }).join('');
+  const or = st.secoes?.length ? st.secoes : SECOES.map(([id]) => ({ id, ver: true })), rod = $('.rod'); for (const { id, ver } of or) { const e = $('#' + id)?.closest('#loja>section'); if (e) { e.toggleAttribute('data-off', !ver); rod.before(e); } }
+  $('#nav').innerHTML = catV.filter(x => x.menu).map(x => `<a href="#${esc(x.id)}">${esc(x.nome)}</a>`).join('') + (comVideo().length && or.find(x => x.id === 'videos')?.ver !== false ? '<a href="#videos">Vídeos</a>' : '');
+  $('#r-zap').setAttribute('href', ''); const t = document.createElement('textarea'); t.innerHTML = zap(T('zapmsg')); $('#r-zap').href = t.value;
   const ig = String(c.instagram).replace(/^.*instagram\.com\//, '').replace(/[@/\s]/g, ''); $('#r-inf').innerHTML = [esc(c.nome), c.cnpj && 'CNPJ ' + esc(c.cnpj), esc(c.cidade), esc(c.email), ig && `<a href="https://instagram.com/${encodeURIComponent(ig)}" target="_blank" rel="noopener">Instagram @${esc(ig)}</a>`, c.exemplo && '<a href="#painel">Área Restrita</a>'].filter(Boolean).map(x => `<span>${x}</span>`).join(''); $('#f-preco').hidden = $('#q-ate').hidden = !comPreco(); }
 function favs() { mem.por('fav', fav); const n = fav.filter(acha).length; $('#n-fav').textContent = n; $('#n-fav').hidden = !n; $$('[data-fav]').forEach(b => b.setAttribute('aria-pressed', fav.includes(b.dataset.fav))); }
-function desenha() { textos(); fita(); vitrine(); presente(); hAt = null; destaque(); sacola(); favs(); }
+function desenha() { for (const k in CATS) delete CATS[k]; const lc = leCats(cfg()); lc.forEach(c => CATS[c.id] = c.nome); catV = lc.filter(c => c.ver); if (E.cat && !catV.some(c => c.id === E.cat)) E.cat = ''; textos(); fita(); vitrine(); presente(); hAt = null; destaque(); sacola(); favs(); }
 
 // ---------- cliques e navegação ----------
 document.addEventListener('click', e => { const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;

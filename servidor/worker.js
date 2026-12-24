@@ -26,11 +26,22 @@ export default {
 };
 
 // ---------- conferência do que chega do painel ----------
-const CATS = ['aliancas', 'aneis', 'brincos', 'colares', 'correntes', 'pulseiras', 'conjuntos'];
+const CATS0 = ['aliancas', 'aneis', 'brincos', 'colares', 'correntes', 'pulseiras', 'conjuntos'], SECOES = ['inicio', 'cond', 'videos', 'cats', 'vitrine', 'presente', 'medidor', 'prata', 'galeria', 'duvidas'];
+const catsDe = c => c?.site?.cats?.length ? c.site.cats.map(x => x.id) : CATS0;
 const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n);
 const num = (v, max = 1e7) => { const n = +v; return isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
 const arq = v => { v = String(v ?? ''); return /^(fotos[\w-]*|videos|prof|midia)\/[\w-]+(\.[\w]+)?(#[\w-]+)?$/.test(v) ? v : ''; };
-function produto(p) {
+// tudo o que se edita na página: textos, listas, categorias, seções, cores e imagens
+function site(s) { const r = {}, par = (l, a, b, max) => l.slice(0, max).map(x => [txt(x?.[0], a), txt(x?.[1], b)]).filter(x => x[0] || x[1]);
+  if (s.t && typeof s.t === 'object') { r.t = {}; for (const [k, v] of Object.entries(s.t).slice(0, 80)) if (/^[a-z][a-z0-9-]{0,24}$/.test(k)) r.t[k] = txt(v, 700); }
+  for (const k of ['cond', 'faq', 'prata', 'passos']) if (Array.isArray(s[k])) r[k] = par(s[k], 160, 900, k === 'cond' ? 6 : 24);
+  if (Array.isArray(s.cats) && s.cats.length) { const vi = new Set(); r.cats = s.cats.slice(0, 24).map(c => { const id = txt(c.id, 40), nome = txt(c.nome, 40); if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || id.startsWith('p-') || id === 'painel' || SECOES.includes(id) || vi.has(id)) throw new Erro('Já existe uma categoria ou seção com esse nome.'); if (!nome) throw new Erro('Dê um nome a cada categoria.'); vi.add(id); return { id, nome, capa: arq(c.capa), peca: txt(c.peca, 60), ver: !!c.ver, menu: !!c.menu }; }); if (!r.cats.some(c => c.ver)) throw new Erro('Deixe pelo menos uma categoria visível.'); }
+  if (Array.isArray(s.secoes)) { const vi = s.secoes.filter((x, i, l) => SECOES.includes(x?.id) && l.findIndex(y => y?.id === x.id) === i).map(x => ({ id: x.id, ver: !!x.ver })); r.secoes = [...vi, ...SECOES.filter(id => !vi.some(x => x.id === id)).map(id => ({ id, ver: true }))]; }
+  if (s.cores) { r.cores = {}; for (const k of ['destaque', 'fundo', 'texto']) if (/^#[0-9a-f]{6}$/i.test(s.cores[k])) r.cores[k] = s.cores[k].toLowerCase(); }
+  if (['albert', 'classica', 'cursiva'].includes(s.fonte)) r.fonte = s.fonte; for (const k of ['logo', 'fundo', 'prataImg']) if (arq(s[k])) r[k] = arq(s[k]); if (s.semFundo) r.semFundo = true;
+  if (Array.isArray(s.galeria)) r.galeria = s.galeria.slice(0, 60).map(x => ({ foto: arq(x?.foto), texto: txt(x?.texto, 160) })).filter(x => x.foto); if (Array.isArray(s.avulsos)) r.avulsos = s.avulsos.slice(0, 60).map(x => ({ video: arq(x?.video), texto: txt(x?.texto, 90) })).filter(x => /\.mp4$/.test(x.video));
+  if (Array.isArray(s.fora)) r.fora = s.fora.slice(0, 500).map(x => txt(x, 60)); return r; }
+function produto(p, CATS) {
   const id = txt(p.id, 60); if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Erro('Código interno do produto inválido.');
   if (!txt(p.nome, 90)) throw new Erro('Dê um nome ao produto.'); if (!CATS.includes(p.cat)) throw new Erro('Escolha a categoria.');
   const pares = (p.fotos || []).slice(0, 12).map((f, i) => [arq(f), arq(p.prof?.[i])]).filter(x => x[0]); if (!pares.length) throw new Erro('Coloque pelo menos uma foto.');
@@ -38,12 +49,13 @@ function produto(p) {
     tamanhos: (p.tamanhos || []).slice(0, 60).map(t => txt(t, 12)).filter(Boolean), par: !!p.par, gravar: Math.round(num(p.gravar, 40)), para: ['ela', 'ele', 'casal', 'presente'].filter(k => (p.para || []).includes(k)), selo: txt(p.selo, 24), estoque: Math.round(num(p.estoque, 1e5)), destaque: !!p.destaque, ativo: !!p.ativo };
   if (arq(p.video)) r.video = arq(p.video); return r;
 }
-function config(c, antes) {
+function config(c, antes, produtos) {
   const r = { ...antes }; for (const [k, n] of [['nome', 40], ['whatsapp', 24], ['instagram', 60], ['email', 80], ['cidade', 60], ['cnpj', 24], ['cupom', 20]]) if (k in c) r[k] = txt(c[k], n);
   for (const [k, m] of [['pixDesc', 90], ['parcelas', 24], ['parcelaMin', 1e5], ['freteGratis', 1e6], ['garantiaDias', 3650], ['cupomPct', 90]]) if (k in c) r[k] = num(c[k], m);
   for (const k of ['embalagem', 'exemplo']) if (k in c) r[k] = !!c[k];
+  if (c.site && typeof c.site === 'object') { r.site = site(c.site); const k = catsDe(r), orfa = produtos.find(p => !k.includes(p.cat)); if (orfa) throw new Erro('Essa categoria ainda tem peças. Mude a categoria delas antes, ou só esconda.'); if (r.topo) r.topo = r.topo.map(t => k.includes(t.cat) ? t : { ...t, cat: k[0] }); }
   if (Array.isArray(c.reels)) r.reels = c.reels.slice(0, 200).map(x => txt(x, 60));
-  if (Array.isArray(c.topo)) r.topo = c.topo.slice(0, 6).map(t => ({ titulo: txt(t.titulo, 40), cat: CATS.includes(t.cat) ? t.cat : 'aliancas', ...(arq(t.foto) ? { foto: arq(t.foto), prof: arq(t.prof) } : { modelo: /^[a-z-]{3,30}$/.test(t.modelo) ? t.modelo : 'anel-solitario' }) }));
+  if (Array.isArray(c.topo)) r.topo = c.topo.slice(0, 6).map(t => ({ titulo: txt(t.titulo, 40), cat: catsDe(r).includes(t.cat) ? t.cat : catsDe(r)[0], ...(arq(t.foto) ? { foto: arq(t.foto), prof: arq(t.prof) } : { modelo: /^[a-z-]{3,30}$/.test(t.modelo) ? t.modelo : 'anel-solitario' }) }));
   if (!r.nome) throw new Erro('Dê um nome à loja.'); return r;
 }
 const TIPOS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4' }, PEDACO = 1500000;
@@ -110,8 +122,8 @@ export class Loja extends DurableObject {
     if (p === '/api/acesso') { await confirma('Senha atual errada.'); const e = this.email(b.email); if (b.nova) { this.regra(se.nome, b.nova); await this.grava(se.nome, b.nova, e, false); return json({ ok: true, email: e }, 200, await this.abre(se.nome, false, https)); } this.sql.exec('UPDATE pessoa SET email=? WHERE nome=?', e, se.nome); return json({ ok: true, email: e }); }
     if (p === '/api/liberar') { const nome = txt(b.usuario, 60).toLowerCase(); if (nome === se.nome || !ACESSOS.includes(hex(await resumo(nome)))) throw new Erro('Digite o nome de outro usuário.'); await confirma('Sua senha está errada.'); const L = 'abcdefghjkmnpqrstuvwxyz23456789', t = [...crypto.getRandomValues(new Uint8Array(12))].map(x => L[x % 31]).join('').replace(/(.{4})(?=.)/g, '$1-'); await this.grava(nome, t, this.pessoa(nome)?.email || '', true); return json({ provisoria: t }); }
     const r = await this.rascunho(), fim = () => { this.poe('rascunho', r); return json({ rascunho: r }); };
-    if (p === '/api/produto') { const n = produto(b.produto), i = r.produtos.findIndex(x => x.id === n.id); if (b.novo && i >= 0) throw new Erro('Já existe um produto com esse código.'); if (!b.novo && i < 0) throw new Erro('Esse produto não existe mais.'); if (i < 0) r.produtos.unshift(n); else r.produtos[i] = n; return fim(); }
-    if (p === '/api/config') { r.config = config(b.config || {}, r.config); return fim(); }
+    if (p === '/api/produto') { const n = produto(b.produto, catsDe(r.config)), i = r.produtos.findIndex(x => x.id === n.id); if (b.novo && i >= 0) throw new Erro('Já existe um produto com esse código.'); if (!b.novo && i < 0) throw new Erro('Esse produto não existe mais.'); if (i < 0) r.produtos.unshift(n); else r.produtos[i] = n; return fim(); }
+    if (p === '/api/config') { r.config = config(b.config || {}, r.config, r.produtos); return fim(); }
     if (p === '/api/excluir') { await confirma('Senha errada. Nada foi excluído.'); const n = r.produtos.length; r.produtos = r.produtos.filter(x => x.id !== b.id); if (r.produtos.length === n) throw new Erro('Esse produto não existe mais.', 404); return fim(); }
     if (p === '/api/descartar') { this.tira('rascunho'); return json({ rascunho: await this.rascunho() }); }
     if (p === '/api/publicar') { if (!this.le('rascunho')) throw new Erro('Não há alterações para publicar.'); const v = await this.publicado(), h = this.le('historico') || []; this.poe('hist:' + v.versao, v); h.unshift({ versao: v.versao, quando: Date.now(), quem: se.nome, pecas: v.produtos.length }); for (const x of h.splice(5)) this.tira('hist:' + x.versao);
