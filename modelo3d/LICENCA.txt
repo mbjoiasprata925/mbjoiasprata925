@@ -1,0 +1,3 @@
+Modelo: Depth Anything V2 Small (Apache License 2.0), DepthAnything/Depth-Anything-V2.
+Conversao ONNX: fabio-sim/Depth-Anything-ONNX (Apache License 2.0). Reduzido para 8 bits.
+Execucao: onnxruntime-web (MIT License, Microsoft).

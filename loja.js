@@ -9,12 +9,8 @@ const CATS = { aliancas: 'Alianças', aneis: 'Anéis', brincos: 'Brincos', colar
 const ehAnel = p => p.cat === 'aneis' || p.cat === 'aliancas', cod = p => p.cod ? ` (${p.cod})` : '';
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-const Loja = window.Loja = { dados: window.LOJA, esc, R, cent, CATS, $, $$, desenha, torrada, idb };
+const Loja = window.Loja = { dados: window.LOJA, esc, R, cent, CATS, $, $$, desenha, torrada };
 const cfg = () => Loja.dados.config, todos = () => Loja.dados.produtos.filter(p => p.ativo), acha = id => todos().find(p => p.id === id);
-
-// rascunho do painel, guardado só no aparelho do lojista
-function idb(op, v) { return new Promise(ok => { try { const r = indexedDB.open('prata925', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => ok(null);
-  r.onsuccess = () => { const s = r.result.transaction('kv', op === 'ler' ? 'readonly' : 'readwrite').objectStore('kv'), q = op === 'ler' ? s.get('rascunho') : op === 'por' ? s.put(v, 'rascunho') : s.delete('rascunho'); q.onsuccess = () => ok(op === 'ler' ? q.result ?? null : true); q.onerror = () => ok(null); }; } catch { ok(null); } }); }
 
 const E = { n: 24, cat: '', busca: '', para: '', preco: '', ordem: '', sofav: false, q: { para: 'ela', estilo: 'brilho', ate: '200' } };
 let sac = mem.ler('sacola', []), fav = mem.ler('fav', []), aro = mem.ler('aro', ''), cupom = mem.ler('cupom', '');
@@ -55,47 +51,52 @@ function presente() {
 }
 
 // ---------- palco 3D ----------
+const carrega = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }), pacotes = {};
+const profundidade = async r => { const [f, id] = r.split('#'); return id ? (await (pacotes[f] ||= fetch(f).then(x => x.json())))[id] : src(r); };
 const nucleo = () => nucleo.p ||= import('./pecas3d.js').catch(() => null);
 function Palco(cx, cv, im, dica) {
-  let pc = null, vis = false, giro = 0, inc = 0, vel = 0, ult = null, sozinho = !calmo, tipo = '', quer = null, raf = 0, t0 = 0, fade = 1;
-  const mede = () => { const r = cx.getBoundingClientRect(); if (pc && r.width && r.height) { pc.tamanho(Math.round(r.width), Math.round(r.height)); pinta(); } };
+  let pc = null, vis = false, giro = 0, inc = 0, vel = 0, ult = null, sozinho = !calmo, tipo = '', quer = null, raf = 0, t0 = 0, fade = 1, espera = false;
+  const mede = () => { const r = cx.getBoundingClientRect(); if (pc && r.width && r.height) { pc.tamanho(Math.round(r.width), Math.round(r.height)); if (tipo === 'foto') pc.corta(corte()); pinta(); } };
   const pinta = () => { if (pc) { pc.giro = giro + (1 - fade) * 2.4; pc.inclina = inc; pc.enquadra(); pc.render(); } };
   const laco = t => { raf = 0; if (!vis || !pc || !tipo) return; const dt = Math.min(50, t - t0 || 16); t0 = t; let mexe = false;
-    if (fade < 1) { fade = Math.min(1, fade + dt / 700); mexe = true; } if (!ult) { if (Math.abs(vel) > .0004) { giro += vel * dt; vel *= .94; mexe = true; } else if (sozinho) { giro = Math.sin(t / 2600) * .5; mexe = true; } }
+    if (fade < 1) { fade = Math.min(1, fade + dt / 700); mexe = true; } if (!ult) { if (Math.abs(vel) > .0004) { giro += vel * dt; vel *= .94; mexe = true; } else if (sozinho) { giro = Math.sin(t / (tipo === 'foto' ? 1500 : 2600)) * .5; mexe = true; } }
     if (mexe) { pc.giro = giro + Math.pow(1 - fade, 3) * 3; pc.inclina = inc; pc.enquadra(); pc.render(); acorda(); } };
   const acorda = () => { if (!raf) raf = requestAnimationFrame(laco); };
-  const mostra = async () => { const q = quer; if (!q?.tipo) return; const m = await nucleo(); if (quer !== q) return; if (!m) { dica.hidden = true; return; }
+  const mostra = async () => { const q = quer; if (!q?.tipo) return; if (!vis) { espera = true; return; } espera = false; const m = await nucleo(); if (quer !== q) return; if (!m) { dica.hidden = true; return; }
     try { pc ||= m.criarPalco(cv); } catch { dica.hidden = true; quer = null; return; }
     try { await Promise.race([document.fonts?.load('italic 500 40px "Cormorant Garamond"'), new Promise(r => setTimeout(r, 900))]); } catch {} if (quer !== q) return;
-    pc.trocar(q.tipo, q.texto); tipo = q.tipo; mede(); cx.classList.add('vivo'); dica.hidden = false; acorda(); };
-  new IntersectionObserver(e => { vis = e[0].isIntersecting; if (vis) acorda(); }).observe(cx); new ResizeObserver(mede).observe(cx);
+    if (q.foto) { try { const [a, b] = await Promise.all([carrega(q.foto), profundidade(q.prof).then(carrega)]); if (quer !== q) return; pc.trocarFoto(a, b, corte()); } catch { return; } } else pc.trocar(q.tipo, q.texto); tipo = q.tipo; mede(); cx.classList.add('vivo'); dica.hidden = false; acorda(); };
+  new IntersectionObserver(e => { vis = e.at(-1).isIntersecting; if (vis) { if (espera) mostra(); acorda(); } }).observe(cx); new ResizeObserver(mede).observe(cx);
   cx.addEventListener('pointerdown', e => { if (!tipo || e.target.closest('button')) return; ult = [e.clientX, e.clientY, e.timeStamp]; sozinho = false; vel = 0; cx.setPointerCapture(e.pointerId); });
   cx.addEventListener('pointermove', e => { if (!ult) return; const dx = e.clientX - ult[0], dy = e.clientY - ult[1], dt = Math.max(1, e.timeStamp - ult[2]); giro += dx * .0095; if (e.pointerType === 'mouse') inc = Math.max(-25, Math.min(40, inc + dy * .25)); vel = vel * .5 + dx * .0095 / dt * .5; ult = [e.clientX, e.clientY, e.timeStamp]; pinta(); });
   for (const f of ['pointerup', 'pointercancel']) cx.addEventListener(f, () => { if (ult) { ult = null; dica.hidden = true; acorda(); } });
   cx.addEventListener('keydown', e => { const d = { ArrowLeft: -.25, ArrowRight: .25 }[e.key]; if (d && tipo) { e.preventDefault(); sozinho = false; giro += d; pinta(); } });
-  return { usar(p, i = 0, texto) { const t3 = i === 0 && p.peca3d; const propria = p.fotos[i] && !p.fotos[i].startsWith(`fotos/${p.peca3d}.webp`); im.src = src(p.fotos[i]) || (p.peca3d ? `fotos/${p.peca3d}.webp` : ''); im.alt = p.nome; im.className = propria ? 'foto' : ''; cx.classList.remove('vivo'); tipo = ''; giro = inc = vel = 0; sozinho = !calmo; fade = calmo ? 1 : 0; dica.hidden = true; quer = t3 && !propria ? { tipo: p.peca3d, texto } : null; if (quer) mostra(); },
-    escrever(s) { if (pc && tipo) { pc.escrever(s); sozinho = false; giro = 0; pinta(); } }, para() { quer = null; tipo = ''; } };
+  const corte = () => { const h = cx.id === 'palco-h', r = cx.getBoundingClientRect(); if (!h) return { d: Math.min(r.width, r.height), redondo: false }; const b = getComputedStyle(cx, '::before'); return { d: parseFloat(b.width) - 2 * parseFloat(b.borderTopWidth) + 1, redondo: true }; };
+  return { usar(p, i = 0, texto) { const f = p.fotos[i], md = i === 0 && p.peca3d && (!f || f === `fotos/${p.peca3d}.webp`), pr = p.prof?.[i]; im.src = src(f) || (p.peca3d ? `fotos/${p.peca3d}.webp` : ''); im.alt = p.nome; im.className = md ? '' : 'foto'; cx.classList.remove('vivo'); tipo = ''; giro = inc = vel = 0; sozinho = !calmo; fade = calmo ? 1 : 0; dica.hidden = true; dica.textContent = md && cx.id === 'palco-h' ? 'Ilustração em 3D, arraste para girar' : 'Arraste para girar'; quer = md ? { tipo: p.peca3d, texto } : pr ? { tipo: 'foto', foto: src(f), prof: pr } : null; if (quer) mostra(); },
+    escrever(s) { if (pc && tipo) { pc.escrever(s); sozinho = false; giro = 0; pinta(); } }, para() { quer = null; tipo = ''; }, fim() { quer = null; tipo = ''; pc?.fim(); pc = null; } };
 }
 
+Loja.Palco = Palco;
 // ---------- destaque do topo ----------
 const palH = Palco($('#palco-h'), $('#h-cv'), $('#h-img'), $('#h-dica')); let hAt = null;
-const TOPO = [['anel-solitario', 'aliancas', 'Alianças e solitários'], ['colar-ponto-luz', 'colares', 'Colares'], ['corrente-elos', 'correntes', 'Correntes masculinas'], ['brinco-ponto-luz', 'brincos', 'Brincos'], ['pulseira-riviera', 'pulseiras', 'Pulseiras']];
-function destaque(i = 0) { const [m, c, t] = TOPO[i], n = todos().filter(p => p.cat === c).length; if (hAt !== i) { hAt = i; palH.usar({ nome: t, peca3d: m, fotos: [`fotos/${m}.webp`] }); }
-  $('#h-nome').textContent = t; $('#h-preco').textContent = n === 1 ? '1 modelo na loja' : `${n} modelos na loja`; $('#h-ver').href = '#' + c; $('#h-ver').textContent = `Ver ${CATS[c].toLowerCase()}`;
-  $('#troca').innerHTML = TOPO.map(([x, , y], k) => `<button data-h="${k}" aria-pressed="${k === i}" aria-label="Mostrar ${y}"><img src="fotos/${x}.webp" alt=""></button>`).join(''); }
+const topo = () => cfg().topo?.length ? cfg().topo : [{ titulo: 'Alianças e solitários', cat: 'aliancas', modelo: 'anel-solitario' }];
+const capaTopo = Loja.capaTopo = t => t.foto ? src(t.foto) : `fotos/${t.modelo}.webp`;
+function destaque(i = 0) { const l = topo(), x = l[i] || l[0], n = todos().filter(p => p.cat === x.cat).length; if (hAt !== x) { hAt = x; palH.usar(x.foto ? { nome: x.titulo, fotos: [x.foto], prof: [x.prof] } : { nome: x.titulo, peca3d: x.modelo, fotos: [`fotos/${x.modelo}.webp`] }); }
+  $('#h-nome').textContent = x.titulo; $('#h-preco').textContent = n === 1 ? '1 modelo na loja' : `${n} modelos na loja`; $('#h-ver').href = '#' + x.cat; $('#h-ver').textContent = `Ver ${CATS[x.cat].toLowerCase()}`;
+  $('#troca').innerHTML = l.map((y, k) => `<button data-h="${k}" aria-pressed="${y === x}" aria-label="Mostrar ${esc(y.titulo)}"><img src="${esc(capaTopo(y))}" alt=""></button>`).join(''); }
 
 // ---------- vídeos ----------
-const capaV = v => src(v.startsWith('data:') ? '' : v.replace(/\.mp4$/, '.webp')), comVideo = () => { const o = cfg().reels || []; return todos().filter(p => p.video).sort((a, b) => (o.indexOf(a.id) + 1 || 999) - (o.indexOf(b.id) + 1 || 999)); };
+const capaV = p => src(p.video.startsWith('videos/') ? p.video.replace(/\.mp4$/, '.webp') : p.fotos[0]), comVideo = () => { const o = cfg().reels || []; return todos().filter(p => p.video).sort((a, b) => (o.indexOf(a.id) + 1 || 999) - (o.indexOf(b.id) + 1 || 999)); };
 const preco1 = p => p.preco > 0 ? R(cent(p.preco)) : 'Consulte o valor';
 let parado = calmo || !!navigator.connection?.saveData; const toca = v => v.play().catch(() => {});
 const olho = new IntersectionObserver(es => es.forEach(e => { e.target.dataset.v = e.isIntersecting ? 1 : ''; e.isIntersecting && !parado && !$('dialog[open]') ? toca(e.target) : e.target.pause(); }), { threshold: .6 });
-function fita() { const l = comVideo(); $('#videos').hidden = !l.length; olho.disconnect(); $('#fita').innerHTML = l.map(p => `<button data-reel="${esc(p.id)}" aria-label="Ver vídeo: ${esc(p.nome)}"><video src="${esc(src(p.video))}" poster="${esc(capaV(p.video))}" muted loop playsinline preload="none"></video><span>${esc(p.nome)}<small>${preco1(p)}</small></span></button>`).join(''); $$('#fita video').forEach(v => { v.muted = true; olho.observe(v); }); pausa(); }
+function fita() { const l = comVideo(); $('#videos').hidden = !l.length; olho.disconnect(); $('#fita').innerHTML = l.map(p => `<button data-reel="${esc(p.id)}" aria-label="Ver vídeo: ${esc(p.nome)}"><video src="${esc(src(p.video))}" poster="${esc(capaV(p))}" muted loop playsinline preload="none"></video><span>${esc(p.nome)}<small>${preco1(p)}</small></span></button>`).join(''); $$('#fita video').forEach(v => { v.muted = true; olho.observe(v); }); pausa(); }
 function pausa() { $('#v-pausa').textContent = parado ? 'Tocar vídeos' : 'Pausar vídeos'; $('#v-pausa').setAttribute('aria-pressed', parado); }
 const vivos = () => $$('#fita video').forEach(v => v.dataset.v && !parado && !$('dialog[open]') ? toca(v) : v.pause());
 $('#v-pausa').onclick = () => { parado = !parado; pausa(); vivos(); };
 const anda = (el, n) => el.scrollBy({ left: n, behavior: calmo ? 'auto' : 'smooth' }); $('#f-ant').onclick = () => anda($('#fita'), -$('#fita').clientWidth * .8); $('#f-prox').onclick = () => anda($('#fita'), $('#fita').clientWidth * .8);
 const vs = $('#visor'), rl = $('#rolo'); let olhoV;
-function visor(id) { const l = comVideo(); rl.innerHTML = l.map(p => `<figure><div class="q"><video src="${esc(src(p.video))}" poster="${esc(capaV(p.video))}" muted loop playsinline preload="none"></video><figcaption><h3>${esc(p.nome)}</h3><p>${preco1(p)}${p.cod ? `, código ${esc(p.cod)}` : ''}</p><button class="bt branco" data-ver="${esc(p.id)}">${p.tamanhos.length ? 'Escolher aro e pedir' : 'Quero esta peça'}</button></figcaption></div></figure>`).join('');
+function visor(id) { const l = comVideo(); rl.innerHTML = l.map(p => `<figure><div class="q"><video src="${esc(src(p.video))}" poster="${esc(capaV(p))}" muted loop playsinline preload="none"></video><figcaption><h3>${esc(p.nome)}</h3><p>${preco1(p)}${p.cod ? `, código ${esc(p.cod)}` : ''}</p><button class="bt branco" data-ver="${esc(p.id)}">${p.tamanhos.length ? 'Escolher aro e pedir' : 'Quero esta peça'}</button></figcaption></div></figure>`).join('');
   vs.showModal(); vivos(); rl.scrollTo({ left: l.findIndex(p => p.id === id) * rl.clientWidth, behavior: 'instant' }); olhoV?.disconnect(); olhoV = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) toca(e.target); else { e.target.pause(); } }), { root: rl, threshold: .6 }); rl.querySelectorAll('video').forEach(v => { v.muted = true; v.onclick = () => v.paused ? toca(v) : v.pause(); olhoV.observe(v); }); }
 $('#v-ant').onclick = () => anda(rl, -rl.clientWidth); $('#v-prox').onclick = () => anda(rl, rl.clientWidth);
 vs.addEventListener('keydown', e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); anda(rl, n * rl.clientWidth); } }); vs.addEventListener('close', () => { olhoV?.disconnect(); rl.innerHTML = ''; });
@@ -110,12 +111,12 @@ function abre(id) { const p = acha(id); if (!p) return; D = { p, q: 1, foto: p.v
   ${p.gravar ? `<label class="cp">O que vamos gravar?<input id="d-grav" maxlength="${+p.gravar}" placeholder="Até ${+p.gravar} letras" autocomplete="off"><small>${p.peca3d && !propriaFoto(p) ? 'Escreva e veja na peça. ' : ''}Deixe vazio para receber sem gravação.</small></label>` : ''}
   <p class="erro" id="d-erro" role="alert" hidden></p>
   <div class="comprar">${v ? `<a class="bt zap" target="_blank" rel="noopener" href="${zap(`Olá! Quero saber quando a peça "${p.nome}"${cod(p)} volta ao estoque.`)}">Avise-me no WhatsApp</a>` : `<div class="qt"><button data-qd="-1" aria-label="Diminuir">−</button><output id="d-q">1</output><button data-qd="1" aria-label="Aumentar">+</button></div><button class="bt" id="d-add">Pôr na sacola</button>`}</div>
-  <div class="conf">${p.estoque > 0 && p.estoque <= 4 ? `<span><b>${p.estoque === 1 ? 'Última unidade' : `Restam ${+p.estoque} unidades`}</b></span>` : ''}<span>${+cfg().garantiaDias} dias de garantia contra defeito</span><span>7 dias para desistir depois de receber</span>${cfg().embalagem ? '<span>Embalagem de presente sem custo</span>' : ''}</div>
+  <div class="conf">${p.estoque > 0 && p.estoque <= 4 ? `<span><b>${p.estoque === 1 ? 'Última unidade' : `Restam ${+p.estoque} unidades`}</b></span>` : ''}<span>${+cfg().garantiaDias} dias de garantia contra defeito</span>${cfg().embalagem ? '<span>Embalagem de presente sem custo</span>' : ''}</div>
   <a class="lk" target="_blank" rel="noopener" href="${zap(`Olá! Tenho uma dúvida sobre a peça "${p.nome}"${cod(p)}.`)}">Tirar dúvida sobre esta peça</a>`;
   minis(); if (!det.open) det.showModal(); $('#d-txt').scrollTop = 0; det.scrollTop = 0; midia(p.gravar ? '' : undefined); vivos(); marca('p-' + p.id); }
 const propriaFoto = p => p.fotos[0] && p.fotos[0] !== `fotos/${p.peca3d}.webp`;
-function midia(t) { const v = $('#d-vid'), ehV = D.foto < 0; v.hidden = !ehV; $('#d-img').hidden = ehV; if (ehV) { palD.para(); $('#d-dica').hidden = true; $('#palco-d').classList.remove('vivo'); v.poster = capaV(D.p.video); v.src = src(D.p.video); v.muted = true; if (!calmo) toca(v); else v.controls = true; } else { v.pause(); v.removeAttribute('src'); palD.usar(D.p, D.foto, t); } }
-function minis() { const n = D.p.fotos.length + (D.p.video ? 1 : 0); $('#d-minis').innerHTML = n > 1 ? (D.p.video ? `<button data-mini="-1" aria-pressed="${D.foto < 0}" aria-label="Vídeo"><img src="${esc(capaV(D.p.video)) || foto(D.p)}" alt=""><span class="play" style="left:14px;bottom:13px;padding:6px"><svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg></span></button>` : '') + D.p.fotos.map((f, i) => `<button data-mini="${i}" aria-pressed="${i === D.foto}" aria-label="Foto ${i + 1}"><img src="${esc(src(f))}" alt=""></button>`).join('') : ''; }
+function midia(t) { const v = $('#d-vid'), ehV = D.foto < 0; v.hidden = !ehV; $('#d-img').hidden = ehV; if (ehV) { palD.para(); $('#d-dica').hidden = true; $('#palco-d').classList.remove('vivo'); v.poster = capaV(D.p); v.src = src(D.p.video); v.muted = true; if (!calmo) toca(v); else v.controls = true; } else { v.pause(); v.removeAttribute('src'); palD.usar(D.p, D.foto, t); } }
+function minis() { const n = D.p.fotos.length + (D.p.video ? 1 : 0); $('#d-minis').innerHTML = n > 1 ? (D.p.video ? `<button data-mini="-1" aria-pressed="${D.foto < 0}" aria-label="Vídeo"><img src="${esc(capaV(D.p)) || foto(D.p)}" alt=""><span class="play" style="left:14px;bottom:13px;padding:6px"><svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg></span></button>` : '') + D.p.fotos.map((f, i) => `<button data-mini="${i}" aria-pressed="${i === D.foto}" aria-label="${D.p.prof?.[i] ? 'Peça em 3D' : 'Foto'} ${i + 1}"><img src="${esc(src(f))}" alt="">${D.p.prof?.[i] ? '<span class="play" style="left:9px;bottom:14px;padding:3px 7px">3D</span>' : ''}</button>`).join('') : ''; }
 const marca = h => { try { history.replaceState(null, '', '#' + h); } catch {} };
 $('#d-vid').onclick = e => e.target.paused ? toca(e.target) : e.target.pause();
 det.addEventListener('close', () => { palD.para(); $('#d-vid').pause(); if (location.hash.startsWith('#p-')) marca('vitrine'); });
@@ -172,7 +173,7 @@ $('#m-tira').oninput = e => { const n = +e.target.value; if (n >= 45 && n <= 80)
 
 // ---------- textos que vêm da configuração ----------
 function textos() { const c = cfg(); document.title = c.nome; $$('[data-nome]').forEach(x => x.textContent = c.nome);
-  $('#cond').innerHTML = [c.pixDesc > 0 && [`${c.pixDesc}% off no Pix`, 'Em qualquer peça'], c.parcelas > 1 && [`Até ${c.parcelas}x no cartão`, `Parcela mínima de ${R(cent(c.parcelaMin))}`], c.freteGratis > 0 && ['Frete grátis', `Em pedidos a partir de ${R(cent(c.freteGratis))}`], ['Prata 925 e ouro', 'Joias que contam histórias'], ['Pedido pelo WhatsApp', 'Você confere tudo antes de pagar'], ['7 dias para desistir', 'Depois de receber'], [`${c.garantiaDias} dias de garantia`, 'Contra defeito de fabricação']].filter(Boolean).slice(0, 4).map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('');
+  $('#cond').innerHTML = [c.pixDesc > 0 && [`${c.pixDesc}% off no Pix`, 'Em qualquer peça'], c.parcelas > 1 && [`Até ${c.parcelas}x no cartão`, `Parcela mínima de ${R(cent(c.parcelaMin))}`], c.freteGratis > 0 && ['Frete grátis', `Em pedidos a partir de ${R(cent(c.freteGratis))}`], ['Prata 925 e ouro', 'Joias que contam histórias'], ['Pedido pelo WhatsApp', 'Você confere tudo antes de pagar'], [`${c.garantiaDias} dias de garantia`, 'Contra defeito de fabricação']].filter(Boolean).slice(0, 4).map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('');
   const capa = { aliancas: 'al32', aneis: 'an03', brincos: 'br07', colares: 'co05', correntes: 'cr01', pulseiras: 'pu04', conjuntos: 'cj05' };
   $('#cats').innerHTML = Object.entries(CATS).map(([k, n]) => { const l = todos().filter(p => p.cat === k), p = l.find(x => x.id === capa[k]) || l[0]; return l.length ? `<a class="f-vinho" href="#${k}">${img(p)}<span>${n}<small>${l.length} ${l.length === 1 ? 'modelo' : 'modelos'}</small></span></a>` : ''; }).join('');
   $('#faq').innerHTML = [['Como funciona o pedido?', 'Você escolhe as peças, preenche nome e entrega na sacola e toca em enviar. O WhatsApp abre com o pedido escrito. A gente confirma estoque, frete e pagamento por lá.'], ['Eu pago aqui no site?', 'Não. O pagamento é combinado na conversa do WhatsApp, depois que você confere tudo.'], ['Posso trocar ou devolver?', `Em compra pela internet você tem 7 dias, contados do recebimento, para desistir. Peças gravadas são feitas para você, então confirme o texto antes de aprovar.`], ['E se a peça vier com defeito?', `São ${c.garantiaDias} dias de garantia contra defeito de fabricação. Mande uma foto pelo WhatsApp e a gente resolve.`], ['Prata 925 dá alergia?', 'A maioria das pessoas usa sem problema. Se você tem alergia a níquel, avise na conversa para confirmarmos a liga da peça.']].map(([a, b], i) => `<details${i ? '' : ' open'}><summary>${a}</summary><p>${esc(b)}</p></details>`).join('');
@@ -202,7 +203,5 @@ let ultR = ''; function rota() { const h = decodeURIComponent(location.hash.slic
 addEventListener('hashchange', rota);
 
 modo(1); desenha();
-// atualização da loja que chega com rascunho aberto: mantém preços e edições do lojista
-const junta = r => { const pub = window.LOJA, l = id => r.produtos.find(p => p.id === id); return { versao: pub.versao, config: { ...pub.config, ...r.config, reels: pub.config.reels }, produtos: [...r.produtos.filter(p => !pub.produtos.some(q => q.id === p.id)), ...pub.produtos.map(p => { const q = l(p.id); return q ? { ...p, ...q, video: q.video || p.video, fotos: q.fotos.some(f => f.startsWith('data:')) ? q.fotos : p.fotos } : p; })] }; };
-idb('ler').then(r => { if (r && r.versao >= 3 && r.versao < window.LOJA.versao && window.LOJA.versao < 1e9) { r = junta(r); idb('por', r); } if (r && r.versao >= window.LOJA.versao) { Loja.dados = r; Loja.rascunho = true; $('#rasc').hidden = false; desenha(); } else if (r) idb('apaga'); rota(); });
+$('#rasc').hidden = !window.PREVIA; rota();
 }

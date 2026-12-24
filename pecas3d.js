@@ -106,7 +106,7 @@ function corrente(curva, { elo = .07, fio = .2, along = 1.5, passo = 1.62, giro 
     q.setFromRotationMatrix(new T.Matrix4().makeBasis(t, y, z)); q2.setFromAxisAngle(X, base + (i % 2) * giro);
     ms.push(new T.Matrix4().compose(p, q.clone().multiply(q2), new T.Vector3(elo * along, elo * larg, elo)));
   }
-  return varias(geo, prata, ms);
+  return varias(geo, fosca, ms);
 }
 const laco = (rx, rz, y = 0) => new T.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => { const a = i / 48 * TAU; return new T.Vector3(rx * sin(a), y, rz * cos(a)); }), true);
 function colo(y0, op = {}) {                         // corrente em V que sai pelo alto da imagem
@@ -154,6 +154,26 @@ function chapaCurva(w, h, R, e) {                    // plaquinha que acompanha 
   lado(e / 2); lado(-e / 2, 1); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); return malha(curvar(g, R));
 }
 
+// Corrente grossa de elos achatados em pares, com fecho gaveta (igual à CR01)
+function eloLargo(W, D, k, larg, alt) {                // um elo oval, deitado sobre o elo seguinte
+  const n = 72, m = 14, c = [], p = [], ix = [];
+  for (let i = 0; i < n; i++) { const t = i / n * TAU, x = D * pot(sin(t), .85), y = W * pot(cos(t), .85); c.push(new T.Vector3(x + k * y, y, x * .42)); }
+  for (let i = 0; i < n; i++) { const t = c[(i + 1) % n].clone().sub(c[(i + n - 1) % n]).normalize(), fora = new T.Vector3(-.39, 0, .92); fora.addScaledVector(t, -fora.dot(t)).normalize(); const b = t.clone().cross(fora);
+    for (let j = 0; j < m; j++) { const f = j / m * TAU, q = c[i].clone().addScaledVector(b, larg * pot(cos(f), .8)).addScaledVector(fora, alt * pot(sin(f), .8)); p.push(q.x, q.y, q.z); const A = i * m + j, B = (i + 1) % n * m + j, C = (i + 1) % n * m + (j + 1) % m, E = i * m + (j + 1) % m; ix.push(A, C, B, A, E, C); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+function correnteLarga() {
+  const pts = [[0, -1.42, .5], [.42, -1.24, .5], [.74, -.72, .42], [.93, 0, .28], [1, .62, .02], [.8, 1.12, -.42], [.42, 1.36, -.78], [0, 1.42, -.9]], v = p => new T.Vector3(...p);
+  const curva = new T.CatmullRomCurve3([...pts.map(v), ...pts.slice(1, -1).reverse().map(([x, y, z]) => v([-x, y, z]))], true, 'centripetal'); curva.arcLengthDivisions = 1200;
+  const passo = .196, L = curva.getLength(), fecho = .205, vao = .275, n = Math.round((L - 2 * vao) / passo), geo = eloLargo(.108, .112, .75, .0365, .027), ms = [], fosca = new T.MeshStandardMaterial({ color: 0xf6f7fa, metalness: 1, roughness: .5, emissive: 0xffffff, emissiveIntensity: .13 });
+  const base = u => { const p = curva.getPointAt(u), t = curva.getTangentAt(u), fora = new T.Vector3(p.x * .3, 0, 1); fora.addScaledVector(t, -fora.dot(t)).normalize(); return { p, m: new T.Matrix4().makeBasis(t, fora.clone().cross(t).normalize(), fora) }; };
+  for (let i = 0; i <= n; i++) { const u = fecho + (vao + i / n * (L - 2 * vao)) / L; for (const d of [-1, 1]) { const uu = (u + d * .045 / L) % 1, b = base(uu); ms.push(b.m.clone().setPosition(b.p.clone().addScaledVector(new T.Vector3().setFromMatrixColumn(b.m, 1), d * .056).addScaledVector(new T.Vector3().setFromMatrixColumn(b.m, 2), d * .012))); } }
+  const g = new T.Group(); g.add(varias(geo, prata, ms));
+  const b = base(fecho), f = new T.Group(), cx = new T.ExtrudeGeometry(chapa(.27, .3, .018), { depth: .1, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 4 }); cx.translate(0, 0, -.05); f.add(malha(cx, new T.MeshStandardMaterial({ color: 0xf1f2f5, metalness: 1, roughness: .24 })));
+  for (const s of [-1, 1]) { const w = malha(new T.TubeGeometry(new T.CatmullRomCurve3([[-.12, s * .168, 0], [-.04, s * .185, .02], [.06, s * .176, .02], [.13, s * .195, 0], [.175, s * .245, 0]].map(v)), 40, .0105, 10)); f.add(w); const e = malha(new T.SphereGeometry(.019, 14, 12)); e.position.set(.175, s * .245, 0); f.add(e); const d = malha(new T.CylinderGeometry(.017, .017, .06, 14)); d.position.set(-.12, s * .168, 0); d.rotation.z = PI / 2; f.add(d); }
+  f.applyMatrix4(b.m.clone().setPosition(b.p)); g.add(f); g.scale.setScalar(1.06); return g;
+}
+
 const G = (...o) => { const g = new T.Group(); if (o.length) g.add(...o); return g; };
 const noAro = (R, a) => { const d = new T.Vector3(sin(a), cos(a), 0); return { p: d.clone().multiplyScalar(R), d, t: new T.Vector3(cos(a), -sin(a), 0) }; };
 const emPe = (g, y = -.35, tomba = 0) => { g.rotation.set(tomba, 0, 0); return G(g); };
@@ -174,6 +194,7 @@ export const PECAS = {
   'colar-coracao': () => { const c = coracaoCheio(.72); c.position.y = -.5; const n = malha(new T.TorusGeometry(.09, .03, 12, 30)); n.position.y = .2; return { g: G(colo(.36), c, n), chao: null, cam: [-.35, 6, 5.4], y: .2 }; },
   'colar-medalha': t => { const d = malha(new T.CylinderGeometry(.82, .82, .07, 120)); d.rotation.x = PI / 2; const r = malha(new T.TorusGeometry(.82, .055, 18, 140)); const e = gravacao(t || 'Maria', 1.36, .52); e.position.z = .042; const m = G(d, r, e); m.position.y = -.82; const n = malha(new T.TorusGeometry(.1, .032, 12, 30)); n.position.y = .15; return { g: G(colo(.32), m, n), chao: null, cam: [-.32, 5, 6], y: .05, esc: e }; },
   'corrente-elos': () => ({ g: G(corrente(laco(1.36, 1.2), { elo: .135, fio: .3, along: 1.45, passo: 1.2, base: PI / 4, fechada: true })), chao: -.14, cam: [.35, 44, 5.9], y: 0 }),
+  'corrente-grossa': () => ({ g: G(correnteLarga()), chao: null, cam: [.12, 4, 6.9], y: 0 }),
   'pulseira-riviera': () => { const n = 42, R = 1.3, l = Array.from({ length: n }, (_, i) => { const a = i / n * TAU, d = new T.Vector3(sin(a), .55, cos(a)).normalize(); return { p: new T.Vector3(R * sin(a), 0, R * cos(a)), d, t: new T.Vector3(cos(a), 0, -sin(a)) }; }); const t = malha(new T.TorusGeometry(R - .05, .045, 12, 160)); t.rotation.x = PI / 2; t.position.y = -.07; return { g: G(pedrinhas(l, .096), t), chao: -.14, cam: [.3, 38, 5.6], y: 0 }; },
   'pulseira-plaquinha': t => { const R = 1.3, w = 1.5, p = chapaCurva(w, .4, R, .07), e = gravacao(t || 'Para sempre', 1.24, .3); curvar(e.geometry, R + .043); const c = new T.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => { const a = .56 + i / 39 * (TAU - 1.12); return new T.Vector3(R * sin(a), 0, R * cos(a)); })); return { g: G(p, e, corrente(c, { elo: .07, fio: .27 })), chao: -.21, cam: [-.28, 24, 5.5], y: .02, esc: e }; },
   'pulseira-berloques': () => { const R = 1.25, g = G(); const t = malha(new T.TorusGeometry(R, .06, 16, 200)); t.rotation.x = PI / 2; g.add(t); g.add(varias(new T.TorusGeometry(.062, .014, 8, 20), prata, Array.from({ length: 120 }, (_, i) => { const a = i / 120 * TAU; return new T.Matrix4().makeRotationY(a).setPosition(R * sin(a), 0, R * cos(a)).multiply(new T.Matrix4().makeRotationY(PI / 2)); })));
@@ -191,6 +212,21 @@ function estudio(ren) {                              // softboxes que a prata re
   const p = new T.PMREMGenerator(ren), t = p.fromScene(s, .012).texture; p.dispose(); return t;
 }
 
+// Foto comum + mapa de profundidade = peça com volume, que gira e brilha
+const borda = () => { const g = new T.PlaneGeometry(2.6, 2.6, 240, 240), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - .5) * 1.3 + .5, (u.getY(i) - .5) * 1.3 + .5); return g; };   // sobra espelhada nas beiradas
+const fotoMat = () => new T.ShaderMaterial({ transparent: true, uniforms: { foto: { value: null }, prof: { value: null }, amp: { value: .5 }, luz: { value: new T.Vector3() }, tela: { value: new T.Vector2(1, 1) }, r: { value: 1 }, redondo: { value: 0 }, vis: { value: 1 } },
+  vertexShader: `uniform sampler2D prof; uniform float amp; varying vec2 u; varying vec3 q;
+    void main(){ u=uv; vec2 e=vec2(.006,0.); float d=texture2D(prof,uv).r*.4+(texture2D(prof,uv+e).r+texture2D(prof,uv-e).r+texture2D(prof,uv+e.yx).r+texture2D(prof,uv-e.yx).r)*.15;
+      vec4 v=modelViewMatrix*vec4(position.xy,(d-.55)*amp,1.); q=v.xyz; gl_Position=projectionMatrix*v; }`,
+  fragmentShader: `uniform sampler2D foto,prof; uniform vec3 luz; uniform vec2 tela; uniform float r,redondo,vis; varying vec2 u; varying vec3 q;
+    float l(vec2 p){return dot(texture2D(foto,p).rgb,vec3(.3,.59,.11));} float d(vec2 p){return texture2D(prof,p).r;}
+    void main(){ vec2 c=gl_FragCoord.xy-tela*.5; float f=redondo>.5?length(c):max(abs(c.x),abs(c.y)); float a=1.-smoothstep(r-1.2,r+.2,f); if(a<=0.)discard;
+      vec3 cor=texture2D(foto,u).rgb; vec2 e=vec2(.0042,0.),g=vec2(.012,0.);
+      vec3 n=normalize(vec3((l(u-e)-l(u+e))*1.5+(d(u-g)-d(u+g))*3.,(l(u-e.yx)-l(u+e.yx))*1.5+(d(u-g.yx)-d(u+g.yx))*3.,1.));
+      float L=l(u), mx=max(cor.r,max(cor.g,cor.b)), mn=min(cor.r,min(cor.g,cor.b)), sat=(mx-mn)/(mx+.001), metal=smoothstep(.42,.8,L)*(1.-smoothstep(.08,.27,sat));
+      vec3 h=normalize(normalize(luz)+normalize(-q)); float s=pow(max(dot(n,h),0.),42.), s2=pow(max(dot(n,h),0.),7.);
+      cor+=metal*(s*.75+(s2-.55)*.16)+smoothstep(.25,.6,sat)*s*.22*mx; gl_FragColor=vec4(cor,a*vis); }` });
+
 export function criarPalco(canvas, { sombra = .5, dpr = min(2, devicePixelRatio || 1) } = {}) {
   const ren = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
   ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.08; ren.shadowMap.enabled = true; ren.shadowMap.type = T.VSMShadowMap;
@@ -199,14 +235,18 @@ export function criarPalco(canvas, { sombra = .5, dpr = min(2, devicePixelRatio 
   luz.shadow.mapSize.set(1024, 1024); luz.shadow.radius = 14; luz.shadow.blurSamples = 25; luz.shadow.bias = -.0006; Object.assign(luz.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 14 }); cena.add(luz);
   const chao = new T.Mesh(new T.PlaneGeometry(14, 14), new T.ShadowMaterial({ color: 0x000000, opacity: sombra })); chao.rotation.x = -PI / 2; chao.receiveShadow = true; cena.add(chao);
   const eixo = new T.Group(); cena.add(eixo); let at = null, zoom = 1;
-  const limpa = o => o.traverse(x => { if (x.geometry && x.geometry !== gemaGeo) x.geometry.dispose(); if (x.material?.map) { x.material.map.dispose(); x.material.dispose(); } });
+  const limpa = o => o.traverse(x => { if (x.userData.foto) { x.material.uniforms.foto.value?.dispose(); x.material.uniforms.prof.value?.dispose(); x.material.dispose(); } if (x.geometry && x.geometry !== gemaGeo) x.geometry.dispose(); if (x.material?.map) { x.material.map.dispose(); x.material.dispose(); } });
+  let fm = null, corte = { d: 100, redondo: false };
   const api = {
     giro: 0, inclina: 0,
-    trocar(tipo, texto) { if (at) { eixo.remove(at.g); limpa(at.g); } at = PECAS[tipo](texto); eixo.add(at.g); api.giro = 0; api.inclina = 0; chao.visible = at.chao !== null; chao.position.y = at.chao ?? 0; api.enquadra(); },
+    trocarFoto(foto, prof, c) { if (at) { eixo.remove(at.g); limpa(at.g); } fm = fotoMat(); const tx = i => { const t = new T.Texture(i); t.colorSpace = T.NoColorSpace; t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+      fm.uniforms.foto.value = tx(foto); fm.uniforms.prof.value = tx(prof); const m = new T.Mesh(borda(), fm), w = foto.naturalWidth, h = foto.naturalHeight; if (w > h) m.scale.x = w / h; else m.scale.y = h / w; m.userData.foto = 1; at = { g: G(m), foto: 1, cam: [0, 0, 1], y: 0 }; eixo.add(at.g); chao.visible = false; api.giro = 0; api.inclina = 0; if (c) corte = c; api.enquadra(); },
+    corta(c) { corte = c; api.enquadra(); },
+    trocar(tipo, texto) { eixo.rotation.set(0, 0, 0); if (at) { eixo.remove(at.g); limpa(at.g); } at = PECAS[tipo](texto); eixo.add(at.g); api.giro = 0; api.inclina = 0; chao.visible = at.chao !== null; chao.position.y = at.chao ?? 0; api.enquadra(); },
     escrever(s) { at?.esc?.userData.escreve(s); }, zoom(z) { zoom = z; api.enquadra(); },
     tamanho(w, h) { ren.setPixelRatio(dpr); ren.setSize(w, h, false); cam.aspect = w / h; api.enquadra(); },
-    enquadra() { if (!at) return; const [, el, d] = at.cam, e = (el + api.inclina) * PI / 180, k = d * 1.05 / zoom / min(1, cam.aspect); cam.position.set(0, at.y + k * sin(e), k * cos(e)); cam.lookAt(0, at.y, 0); cam.updateProjectionMatrix(); },
-    render() { if (!at) return; eixo.rotation.y = at.cam[0] + api.giro; ren.render(cena, cam); },
+    enquadra() { if (!at) return; if (at.foto) { const H = ren.domElement.height / dpr, k = H * 2 / (1.06 * corte.d) / (2 * Math.tan(PI / 12)); cam.position.set(0, 0, k); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); const u = fm.uniforms; u.tela.value.set(ren.domElement.width, ren.domElement.height); u.r.value = corte.d / 2 * dpr; u.redondo.value = corte.redondo ? 1 : 0; return; } const [, el, d] = at.cam, e = (el + api.inclina) * PI / 180, k = d * 1.05 / zoom / min(1, cam.aspect); cam.position.set(0, at.y + k * sin(e), k * cos(e)); cam.lookAt(0, at.y, 0); cam.updateProjectionMatrix(); },
+    render() { if (!at) return; if (at.foto) { const g = .36 * Math.tanh(api.giro / .5), i = .2 * Math.tanh(-api.inclina / 22); eixo.rotation.set(i, g, 0); fm.uniforms.luz.value.set(-g * 3.4 + .25, .75 + i * 3, 1.1); ren.toneMapping = T.NoToneMapping; ren.render(cena, cam); return; } ren.toneMapping = T.ACESFilmicToneMapping; eixo.rotation.y = at.cam[0] + api.giro; ren.render(cena, cam); },
     fim() { if (at) limpa(at.g); ren.dispose(); ren.forceContextLoss?.(); },
   };
   return api;
