@@ -51,9 +51,11 @@ input[type=range]{width:100%;height:44px;accent-color:var(--framboesa)}input[typ
     <button class="ic" id="b-fav" aria-label="Ver favoritos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.500 2.300C20.500 14.800 12 20 12 20z"/></svg><b id="n-fav" hidden></b></button>
     <button class="ic" id="b-sacola" aria-label="Abrir sacola"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"><path d="M5 8h14l1 12.500H4z"/><path d="M8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/></svg><b id="n-sac" hidden></b></button>
   </div>
+  <a class="restrita" href="#painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg>Área Restrita</a>
 </div></header>
 
 <main id="loja">
+<a class="restrita cel" href="#painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg>Área Restrita</a>
 <style>
 .hero{position:relative;background:var(--vinho);color:#fff;overflow:hidden}
 .hero .miolo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;min-height:min(720px,calc(100svh - 68px));padding:0 var(--pad);max-width:1336px}
@@ -247,6 +249,8 @@ dialog{border:0;padding:0;color:var(--tinta);background:var(--sup);max-width:non
 .bt{background:var(--ouro);border-color:#e9c67c;color:#1a1408}.bt:hover{background:linear-gradient(100deg,#d09a40,#ffe9b4 38%,#e6b95f 62%,#c08a34);border-color:#ffe3a6;color:#1a1408}
 .bt.vazio{background:none;border-color:#cfa556;color:#f0d59a}.bt.vazio:hover{background:#dcb1631f;border-color:#f0d59a;color:#ffe9b4}
 .bt.branco{background:linear-gradient(100deg,#a9acb3,#fff 38%,#d3d6db 62%,#9a9da5);border-color:#eceef1;color:#17181b}.bt.branco:hover{background:#fff;border-color:#fff}.bt.zap,.bt.zap:hover{color:#fff}
+.restrita{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 16px;border:1.5px solid #cfa556;border-radius:99px;color:#f0d59a;font-weight:600;font-size:15.5px;text-decoration:none;white-space:nowrap}.restrita:hover{background:#dcb1631f;color:#ffe9b4}.restrita svg{width:18px;height:18px}.restrita.cel{display:none}
+@media(max-width:1120px){.topo nav{display:none}.icones{margin-left:auto}}@media(max-width:620px){.topo .restrita{display:none}#loja{position:relative}.restrita.cel{display:inline-flex;position:absolute;right:12px;top:12px;z-index:5;padding:6px 11px;font-size:14px;gap:5px}.restrita.cel svg{width:15px;height:15px}}
 .topo{background:#0d0d0f;border-bottom:1px solid #8c6a2f;padding-block:5px}.marca{font-size:25px;gap:12px;letter-spacing:.02em}.marca img{width:54px;height:54px}
 .ic b,.selo{background:var(--ouro);color:#1a1408}.fav{filter:drop-shadow(0 1px 3px #000c)}.f-rosa+.fav{color:#fff}
 .hero,.vids,.rod,.sobre{background:#0f1012 url(visual/marmore.webp) center/cover}
