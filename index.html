@@ -65,7 +65,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--framboesa)}input[typ
 .palco{position:relative;align-self:stretch;min-height:380px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.palco:active{cursor:grabbing}
 .palco::before{content:"";position:absolute;left:50%;top:50%;width:min(620px,96%);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:var(--framboesa)}
 .palco>canvas,.palco>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.palco canvas{opacity:0}.palco.vivo canvas{opacity:1}.palco.vivo>img{visibility:hidden}
-.palco .foto{object-fit:cover;width:calc(min(620px,96%) - clamp(18px,2.2vw,28px));height:auto;aspect-ratio:1;border-radius:50%;inset:50% auto auto 50%;translate:-50% -50%}
+.hero .palco>img:not(.foto){inset:50% auto auto 50%;translate:-50% -50%;width:min(500px,78%);height:auto;aspect-ratio:1}.palco .foto{object-fit:cover;width:calc(min(620px,96%) - clamp(18px,2.2vw,28px));height:auto;aspect-ratio:1;border-radius:50%;inset:50% auto auto 50%;translate:-50% -50%}
 .dica{position:absolute;left:0;right:0;top:14px;text-align:center;font-size:14.500px;color:#d6d3cc;pointer-events:none}
 .troca{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:8px}
 .troca button{width:64px;height:64px;padding:2px;border:2px solid transparent;border-radius:50%;background:#2b2c30;overflow:hidden}.troca button[aria-pressed=true]{border-color:#fff;background:var(--vinho)}.troca img{position:static;width:100%;height:100%;object-fit:cover;border-radius:50%}
@@ -78,7 +78,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--framboesa)}input[typ
     <p data-t="hero-txt">Escolha suas peças em prata e ouro e feche o pedido pelo WhatsApp. Nada de cadastro nem senha.</p>
     <div class="peca-h"><h2 id="h-nome"></h2><p class="pr" id="h-preco"></p><div class="ac"><a class="bt branco" id="h-ver" href="#vitrine">Ver peças</a><a class="bt vazio" href="#vitrine" data-t="hero-bt">Ver todas</a></div></div>
   </div>
-  <div class="palco" id="palco-h" tabindex="0" role="img" aria-label="Peça em 3D. Arraste ou use as setas para girar."><img id="h-img" alt=""><canvas id="h-cv"></canvas><span class="dica" id="h-dica">Ilustração em 3D, arraste para girar</span><div class="troca" id="troca"></div></div>
+  <div class="palco" id="palco-h" tabindex="0" role="img" aria-label="Peça em 3D. Arraste ou use as setas para girar."><img id="h-img" alt=""><canvas id="h-cv"></canvas><span class="dica" id="h-dica">Ilustração em 3D. Arraste para girar</span><div class="troca" id="troca"></div></div>
 </div></section>
 
 <style>
@@ -95,18 +95,18 @@ input[type=range]{width:100%;height:44px;accent-color:var(--framboesa)}input[typ
 <style>
 .vids{background:var(--tinta);color:#fff;padding:clamp(48px,6vw,84px) 0}.vids .cab{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px 30px;padding:0 var(--pad);max-width:calc(var(--larg) + 2*var(--pad));margin:0 auto 26px}.vids .cab p{margin-top:10px;color:#d6d3cc}
 .vids .ctl{display:flex;gap:8px;align-items:center}.vids .ctl .bt{min-height:44px;padding:8px 18px}.vids .ctl .ic{border:1.5px solid #ffffff80}
-.fita{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:max(var(--pad),calc((100vw - var(--larg))/2));padding:4px max(var(--pad),calc((100vw - var(--larg))/2)) 14px;scrollbar-width:none}.fita::-webkit-scrollbar{display:none}
-.fita button{position:relative;flex:0 0 clamp(206px,58vw,262px);aspect-ratio:9/16;padding:0;border:0;background:#000;color:#fff;overflow:hidden;scroll-snap-align:start;text-align:left}
+.fita{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;--n:2;margin:0 max(var(--pad),calc((100vw - var(--larg))/2));padding:4px 1px 14px;scrollbar-width:none}.fita::-webkit-scrollbar{display:none}
+.fita button{position:relative;flex:0 0 calc((100% - 14px*(var(--n) - 1))/var(--n));aspect-ratio:9/16;padding:0;border:0;background:#000;color:#fff;overflow:hidden;scroll-snap-align:start;text-align:left}
 .fita video{width:100%;height:100%;object-fit:cover;display:block}.fita button::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0c0c0e00,#0c0c0ee6)}
 .fita span{position:absolute;z-index:1;left:16px;right:16px;bottom:15px;font-weight:600;font-size:16.5px;line-height:1.25}.fita small{display:block;margin-top:4px;font-weight:500;font-size:14.5px;color:#e6c583}
 #visor{width:100vw;height:100dvh;background:#0a0a0b;color:#fff;overflow:hidden}#visor::backdrop{background:#0a0a0b}
 .rolo{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.rolo::-webkit-scrollbar{display:none}
-.rolo figure{position:relative;flex:0 0 100%;height:100%;margin:0;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center}
-.rolo .q{position:relative;height:100%;aspect-ratio:9/16;max-width:100%;overflow:hidden}.rolo video{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
-.rolo figcaption{position:absolute;left:0;right:0;bottom:0;padding:90px 20px max(22px,env(safe-area-inset-bottom));background:linear-gradient(#0a0a0b00,#0a0a0bf2 60%);display:grid;gap:5px}.rolo h3{font-size:25px}.rolo figcaption p{color:#e6c583}.rolo figcaption .bt{margin-top:10px}
-#visor .seta{position:absolute;top:50%;translate:0 -50%;z-index:4;background:var(--sup)fff24;width:54px;height:54px}#visor .seta:hover{background:var(--sup)fff40}#v-ant{left:calc(50% - 28dvh - 78px)}#v-prox{right:calc(50% - 28dvh - 78px)}@media(max-width:820px){#visor .seta{display:none}}
+.rolo figure{position:relative;flex:0 0 100%;height:100%;margin:0;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rolo .q{display:grid;justify-items:center;width:100%}.rolo video{height:min(calc(100dvh - 158px),calc(100vw*16/9));aspect-ratio:9/16;object-fit:contain;display:block;cursor:pointer}
+.rolo figcaption{width:min(100%,560px);height:158px;padding:10px 20px max(12px,env(safe-area-inset-bottom));display:grid;gap:3px;align-content:start;text-align:center}.rolo h3{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rolo figcaption p{color:#e6c583}.rolo figcaption .bt{margin-top:6px}
+#visor .seta{position:absolute;top:50%;translate:0 -50%;z-index:4;background:#ffffff24;width:54px;height:54px}#visor .seta:hover{background:#ffffff40}#v-ant{left:calc(50% - 28dvh - 78px)}#v-prox{right:calc(50% - 28dvh - 78px)}@media(max-width:820px){#visor .seta{display:none}}
 .play{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;align-items:center;gap:6px;padding:4px 11px 4px 8px;border-radius:99px;background:#0c0c0ed9;color:#fff;font-weight:600;font-size:13px;pointer-events:none}.play svg{width:13px;height:13px}
-.palco>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.palco>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a0a0b}
 </style>
 <section class="vids escuro" id="videos" hidden><div class="cab"><div><h2 data-t="vid-tit">Veja o brilho de perto</h2><p data-t="vid-txt">Vídeos reais das nossas peças. Toque em um para ver em tela cheia.</p></div><div class="ctl"><button class="bt vazio" id="v-pausa" aria-pressed="false">Pausar vídeos</button><button class="ic" id="f-ant" aria-label="Vídeos anteriores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button><button class="ic" id="f-prox" aria-label="Próximos vídeos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.500 6 6 6-6 6"/></svg></button></div></div><div class="fita" id="fita"></div></section>
 <section class="cats" id="cats" aria-label="Categorias"></section>
@@ -208,7 +208,7 @@ dialog{border:0;padding:0;color:var(--tinta);background:var(--sup);max-width:non
 .erro{color:#ff9a94;font-weight:600;font-size:14.500px}.lk{border:0;background:none;padding:6px 0;text-decoration:underline;text-underline-offset:3px;font-weight:600;color:var(--framboesa);text-align:left}
 .qt{display:inline-flex;align-items:center;border:1.500px solid var(--linha);border-radius:99px}.qt button{width:44px;height:44px;border:0;background:none;font-size:21px}.qt output{min-width:24px;text-align:center;font-weight:600}
 .comprar{display:flex;gap:10px}.comprar .bt{flex:1}.conf{font-size:14.500px;color:var(--suave);display:grid;gap:3px;border-top:1px solid var(--linha);padding-top:15px}
-@media(max-width:760px){#det{width:100vw;height:100dvh}#det[open]{display:block;overflow-y:auto}#det .palco{height:46dvh}.dt{overflow:visible;padding-top:22px}.dt h2{padding:0}.fx{position:fixed}.comprar{position:sticky;bottom:0;background:var(--sup);padding:10px 0;margin-bottom:-10px}}
+@media(max-width:760px){#det{width:100vw;height:100dvh}#det[open]{display:block;overflow-y:auto}#det .palco{height:46dvh}#det .palco:has(>video:not([hidden])){height:74dvh}.dt{overflow:visible;padding-top:22px}.dt h2{padding:0}.fx{position:fixed}.comprar{position:sticky;bottom:0;background:var(--sup);padding:10px 0;margin-bottom:-10px}}
 </style>
 <dialog id="det" aria-labelledby="d-nome"><button class="ic fx" data-fecha aria-label="Fechar"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   <div class="palco" id="palco-d" tabindex="0" role="img" aria-label="Peça em 3D. Arraste ou use as setas para girar."><img id="d-img" alt=""><canvas id="d-cv"></canvas><video id="d-vid" muted loop playsinline hidden></video><span class="dica" id="d-dica">Arraste para girar</span><div class="minis" id="d-minis"></div></div>
@@ -250,10 +250,12 @@ dialog{border:0;padding:0;color:var(--tinta);background:var(--sup);max-width:non
 .bt{background:var(--ouro);border-color:var(--o4);color:var(--sobre)}.bt:hover{background:var(--ouro);filter:brightness(1.1);border-color:var(--o2);color:var(--sobre)}
 .bt.vazio{background:none;border-color:var(--o1);color:var(--o2)}.bt.vazio:hover{background:color-mix(in srgb,var(--o1) 13%,#0000);border-color:var(--o2);color:var(--o2)}
 .bt.branco{background:linear-gradient(100deg,#a9acb3,#fff 38%,#d3d6db 62%,#9a9da5);border-color:#eceef1;color:#17181b}.bt.branco:hover{background:#fff;border-color:#fff}.bt.zap,.bt.zap:hover{color:#fff}
+/* vídeos sempre inteiros: cabe um número exato na faixa */
+@media(max-width:620px){.fita span{left:10px;right:10px;bottom:11px;font-size:14.5px}.fita small{font-size:13.5px}}@media(min-width:621px){.fita{--n:3}}@media(min-width:900px){.fita{--n:4}}@media(min-width:1200px){.fita{--n:5}}@media(min-width:1500px){.fita{--n:6}}
 /* telas largas: a página ocupa a largura toda */
 @media(min-width:761px){.filtros{display:flex}.filtros input{flex:2 1 0;min-width:0}.filtros select{flex:1 1 0;min-width:0}}
 @media(min-width:1121px){.topo nav{gap:4px clamp(20px,2.2vw,44px)}}
-@media(min-width:1400px){.hero .miolo{min-height:clamp(620px,calc(100svh - 68px),960px)}.hero h1{font-size:clamp(64px,4.7vw,104px)}.hero .txt>p{font-size:20px}.palco::before{width:min(800px,96%,calc(100svh - 190px))}.palco .foto{width:calc(min(800px,96%,100svh - 190px) - clamp(18px,2.2vw,28px))}.fita button{flex-basis:clamp(262px,17vw,360px)}.pres .miolo{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}.liga .ag,.sobre dd{font-size:18px}}
+@media(min-width:1400px){.hero .miolo{min-height:clamp(620px,calc(100svh - 68px),960px)}.hero h1{font-size:clamp(64px,4.7vw,104px)}.hero .txt>p{font-size:20px}.palco::before{width:min(800px,96%,calc(100svh - 190px))}.palco .foto{width:calc(min(800px,96%,100svh - 190px) - clamp(18px,2.2vw,28px))}.pres .miolo{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}.liga .ag,.sobre dd{font-size:18px}}
 @media(min-width:1500px){.grade{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .restrita{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 16px;border:1.5px solid var(--o1);border-radius:99px;color:var(--o2);font-weight:600;font-size:15.5px;text-decoration:none;white-space:nowrap}.restrita:hover{background:color-mix(in srgb,var(--o1) 13%,#0000);color:var(--o2)}.restrita svg{width:18px;height:18px}.restrita.cel{display:none}
 @media(max-width:1180px){.topo nav{display:none}.icones{margin-left:auto}}@media(max-width:620px){.topo .restrita{display:none}#loja{position:relative}.restrita.cel{display:inline-flex;position:absolute;right:12px;top:12px;z-index:5;padding:6px 11px;font-size:14px;gap:5px}.restrita.cel svg{width:15px;height:15px}}
